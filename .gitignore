@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Generated or downloaded at runtime (see app/ingestion/download.py)
+data/knowledge_base/gdpr/articles/
+data/knowledge_base/gdpr/recitals/
+data/bm25_index/
+evaluation/results/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+*.swp

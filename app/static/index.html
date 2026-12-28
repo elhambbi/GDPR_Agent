@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GDPR RAG Agent</title>
+  <style>
+    :root {
+      --bg: #f6f7f9; --panel: #fff; --text: #1c2330; --muted: #6b7380; --border: #e3e6ec;
+      --accent: #2f5bea; --user: #2f5bea; --user-text: #fff; --chip: #eaf0ff; --chip-text: #2547b8;
+      --ok: #1a8a4a; --warn: #b4690e; --code: #eef0f4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12151b; --panel: #1b1f27; --text: #e6e9ef; --muted: #8e97a6; --border: #2c323d;
+        --accent: #6c8cff; --user: #3b5bdb; --chip: #26304d; --chip-text: #aebdff;
+        --ok: #4cc785; --warn: #e0a04a; --code: #262b35;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 system-ui, -apple-system, sans-serif; }
+    .app { max-width: 780px; margin: 0 auto; height: 100vh; display: flex; flex-direction: column; }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+    header h1 { font-size: 1.05rem; margin: 0; }
+    header small { display: block; color: var(--muted); font-size: .78rem; font-weight: 400; }
+    button { font: inherit; cursor: pointer; }
+    .ghost { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 8px; padding: 5px 12px; }
+    .ghost:hover { color: var(--text); border-color: var(--muted); }
+    #log { flex: 1; overflow-y: auto; padding: 18px; scroll-behavior: smooth; }
+    .welcome { text-align: center; color: var(--muted); margin-top: 8vh; }
+    .welcome h2 { color: var(--text); font-size: 1.3rem; margin-bottom: .3rem; }
+    .examples { display: flex; flex-direction: column; gap: 8px; max-width: 460px; margin: 1.4rem auto 0; }
+    .examples button { text-align: left; background: var(--panel); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 10px 14px; }
+    .examples button:hover { border-color: var(--accent); }
+    .row { display: flex; margin: 12px 0; }
+    .row.user { justify-content: flex-end; }
+    .bubble { max-width: 88%; padding: 10px 14px; border-radius: 14px; overflow-wrap: anywhere; }
+    .user .bubble { background: var(--user); color: var(--user-text); border-bottom-right-radius: 4px; white-space: pre-wrap; }
+    .bot .bubble { background: var(--panel); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .bubble p { margin: 0 0 .6em; } .bubble p:last-child, .bubble ul:last-child, .bubble ol:last-child { margin-bottom: 0; }
+    .bubble ul, .bubble ol { margin: 0 0 .6em; padding-left: 1.3em; }
+    .bubble code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+    .cite { background: var(--chip); color: var(--chip-text); border-radius: 6px; padding: 0 6px; font-size: .85em; white-space: nowrap; }
+    .sources { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .82rem; color: var(--muted); }
+    .meta { margin-top: 6px; font-size: .75rem; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+    .ok { color: var(--ok); } .warn { color: var(--warn); }
+    .thinking { color: var(--muted); display: flex; align-items: center; gap: 10px; }
+    .dots span { display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
+    .dots span:nth-child(2) { animation-delay: .2s; } .dots span:nth-child(3) { animation-delay: .4s; }
+    @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+    .error { color: #d64545; }
+    form { display: flex; gap: 8px; padding: 12px 18px 8px; border-top: 1px solid var(--border); }
+    textarea { flex: 1; resize: none; max-height: 140px; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; outline: none; }
+    textarea:focus { border-color: var(--accent); }
+    #send { background: var(--accent); color: #fff; border: 0; border-radius: 12px; padding: 0 20px; }
+    #send:disabled { opacity: .5; cursor: default; }
+    footer { text-align: center; color: var(--muted); font-size: .72rem; padding: 0 0 10px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>GDPR RAG Agent <small>Answers from the text of the GDPR · not legal advice</small></h1>
+    <button class="ghost" id="reset">New chat</button>
+  </header>
+  <div id="log"></div>
+  <form id="form">
+    <textarea id="input" rows="1" placeholder="Ask a question about the GDPR…" autofocus></textarea>
+    <button id="send">Send</button>
+  </form>
+  <footer>Enter to send · Shift+Enter for a new line</footer>
+</div>
+<script>
+  const EXAMPLES = [
+    "What does Article 17 say about erasure?",
+    "Within how many hours must a controller notify a personal data breach?",
+    "At what age can a child consent to an online service?",
+  ];
+  const log = document.getElementById("log");
+  const form = document.getElementById("form");
+  const input = document.getElementById("input");
+  const send = document.getElementById("send");
+  let threadId = crypto.randomUUID();
+  let busy = false;
+
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // Minimal, safe markdown: input is escaped first, then bold/italic/code/lists/paragraphs.
+  function inline(text) {
+    return text
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+      .replace(/\[(GDPR (?:Art\.|Recital) \d+)\]/g, '<span class="cite">$1</span>');
+  }
+  function markdown(source) {
+    const blocks = esc(source.trim()).split(/\n{2,}/);
+    return blocks.map((block) => {
+      const lines = block.split("\n");
+      if (lines.every((l) => /^\s*[-*] /.test(l)))
+        return "<ul>" + lines.map((l) => "<li>" + inline(l.replace(/^\s*[-*] /, "")) + "</li>").join("") + "</ul>";
+      if (lines.every((l) => /^\s*\d+[.)] /.test(l)))
+        return "<ol>" + lines.map((l) => "<li>" + inline(l.replace(/^\s*\d+[.)] /, "")) + "</li>").join("") + "</ol>";
+      return "<p>" + inline(lines.join("<br>")) + "</p>";
+    }).join("");
+  }
+
+  function addRow(kind, html) {
+    const row = document.createElement("div");
+    row.className = "row " + kind;
+    row.innerHTML = '<div class="bubble">' + html + "</div>";
+    log.appendChild(row);
+    log.scrollTop = log.scrollHeight;
+    return row;
+  }
+
+  function welcome() {
+    log.innerHTML = '<div class="welcome"><h2>Ask about the GDPR</h2><div>Try one of these:</div><div class="examples"></div></div>';
+    const box = log.querySelector(".examples");
+    EXAMPLES.forEach((q) => {
+      const b = document.createElement("button");
+      b.textContent = q;
+      b.onclick = () => ask(q);
+      box.appendChild(b);
+    });
+  }
+
+  function answerHtml(d) {
+    let html = markdown(d.answer);
+    if (d.citations.length)
+      html += '<div class="sources">Sources: ' + d.citations.map((c) => '<span class="cite">' + esc(c) + "</span>").join("") + "</div>";
+    const grounded = d.grounded === true ? '<span class="ok">grounded</span>' : '<span class="warn">not verified as grounded</span>';
+    html += '<div class="meta"><span>route: ' + esc(d.route) + "</span>" + grounded +
+            "<span>retries: " + d.retrieval_attempts + "</span><span>" + d.seconds + "s</span></div>";
+    return html;
+  }
+
+  async function ask(message) {
+    if (busy || !message.trim()) return;
+    busy = true; send.disabled = true;
+    if (log.querySelector(".welcome")) log.innerHTML = "";
+    addRow("user", esc(message));
+    input.value = ""; input.style.height = "auto";
+    const pending = addRow("bot", '<div class="thinking"><span class="dots"><span></span><span></span><span></span></span><span id="t">Thinking… 0s</span></div>');
+    const started = Date.now();
+    const timer = setInterval(() => { document.getElementById("t").textContent = "Thinking… " + Math.round((Date.now() - started) / 1000) + "s"; }, 1000);
+    try {
+      const response = await fetch("/chat", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ thread_id: threadId, message }),
+      });
+      if (!response.ok) throw new Error("server returned " + response.status);
+      const data = await response.json();
+      data.seconds = Math.round((Date.now() - started) / 1000);
+      pending.querySelector(".bubble").innerHTML = answerHtml(data);
+    } catch (error) {
+      pending.querySelector(".bubble").innerHTML = '<span class="error">Error: ' + esc(error.message) + "</span><div class=\"meta\">Check <code>make logs</code></div>";
+    } finally {
+      clearInterval(timer); busy = false; send.disabled = false; input.focus();
+      log.scrollTop = log.scrollHeight;
+    }
+  }
+
+  form.addEventListener("submit", (e) => { e.preventDefault(); ask(input.value); });
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(input.value); } });
+  input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; });
+  document.getElementById("reset").onclick = () => { if (!busy) { threadId = crypto.randomUUID(); welcome(); input.focus(); } };
+  welcome();
+</script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+# `make up` starts everything. On first run `model-pull` downloads the Ollama model and
+# `ingest` downloads (if missing) and indexes the corpus; both exit when done, and do
+# nothing if already done.
+# The API starts after they finish and also serves the chat page.
+
+# api, mcp and ingest run the same image, built once.
+x-app: &app
+  build: .
+  image: gdpr-rag-agent
+  env_file: .env
+  environment: &app-env
+    POSTGRES_HOST: postgres
+    OLLAMA_BASE_URL: http://ollama:11434
+  volumes:
+    - ./data:/app/data
+    - hf-cache:/root/.cache/huggingface # embedding/reranker models, downloaded once
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-gdpr_rag}
+      POSTGRES_USER: ${POSTGRES_USER:-gdpr_rag}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gdpr_rag}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 10m # keep the model in RAM between questions
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  model-pull:
+    image: ollama/ollama:latest
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      MODEL: ${OLLAMA_MODEL:-qwen3:1.7b}
+    entrypoint: ["/bin/sh", "-c"]
+    command: ['ollama list | grep -q "$$MODEL" || ollama pull "$$MODEL"']
+
+  ingest:
+    <<: *app
+    restart: "no"
+    command: python -m app.ingestion.pipeline
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  mcp:
+    <<: *app
+    command: python -m app.mcp_server
+    environment:
+      <<: *app-env
+      MCP_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ingest: # downloads the corpus files the MCP tools read
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 8001), 2)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    <<: *app
+    command: uvicorn app.api:app --host 0.0.0.0 --port 8000
+    environment:
+      <<: *app-env
+      MCP_SERVER_URL: http://mcp:8001/mcp
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mcp:
+        condition: service_healthy
+      ingest:
+        condition: service_completed_successfully
+      model-pull:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  postgres-data:
+  ollama-data:
+  hf-cache:

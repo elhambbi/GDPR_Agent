@@ -1,0 +1,61 @@
+# Usage
+
+How to run, operate and configure the project. Overview: [README](../README.md).
+
+## Commands
+
+`make help` lists everything. `make up` creates `.env` from `.env.example` if missing.
+
+| Command | What it does |
+|---|---|
+| `make up` | Build and start everything. Also applies `.env` or code changes. |
+| `make dev` | Like `up`, but `./app` is mounted and the API reloads on save (no rebuild). |
+| `make stop` / `make down` | Stop, keeping data / also remove containers, keeping data. |
+| `make reset` | Remove containers **and all data** (database, models); the next `up` starts fresh. |
+| `make ps` | Service status. `model-pull` and `ingest` show `exited (0)` once done. |
+| `make health` | API status and number of indexed chunks. |
+| `make logs` | Follow API + MCP logs (one line per graph step); `make logs SERVICES=ollama` for others. |
+| `make stats` | CPU/memory per container and host memory. |
+| `make models` / `make model-rm MODEL=<name>` | List Ollama models (disk and RAM) / delete one. |
+| `make unload` | Free the model from RAM now (it reloads on the next question). |
+| `make ingest` | Force re-indexing of the corpus (only needed if you change it). |
+| `make test` / `make lint` | Unit tests (no services needed) / ruff. Needs `uv sync --extra dev` once. |
+| `make integration` | Vector store test; needs `docker compose up -d postgres`. |
+| `make eval` | Score the agent on the golden set (see [EVALUATION.md](EVALUATION.md)); needs `make up` first. |
+| `make chats` | List saved conversations: thread id, saved steps, last activity. |
+| `make prune-chats DAYS=30` | Delete conversations idle for more than 30 days. |
+| `make clear-chats` | Delete all conversations (the indexed corpus is kept). |
+| `make psql` | Open a SQL shell. Any SQL client works too: `localhost:5432`, database and user `gdpr_rag`, password `POSTGRES_PASSWORD` (default `change-me`). |
+
+To change the model, set `OLLAMA_MODEL` in `.env` and run `make up`; the missing model is
+pulled automatically.
+
+### Saved conversations
+
+History is stored in the `gdpr_rag` Postgres database (tables `checkpoints`, `checkpoint_blobs`,
+`checkpoint_writes`, created by LangGraph) and stays until you delete it; restarting does not remove
+it. Message contents are binary (msgpack), so SQL shows ids and timestamps, not readable text.
+
+### Troubleshooting
+
+**Memory stays high after a chat or an eval?** Ollama keeps the model, plus a cache of past
+prompts (6 GB for a 1.9 GB model after an eval), in RAM for 10 minutes after the last request.
+`make unload` frees it immediately; `make eval` does this at the end.
+
+**Chat returns a 500 with `llama-server process has terminated: signal: killed`?** The host
+ran out of memory. Check `make stats`, close other apps, or use a smaller model.
+
+## Configuration
+
+All optional, in `.env` (see `.env.example`): the model, retrieval settings, and
+**Langfuse tracing**: create a free project at https://cloud.langfuse.com and set
+`LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY`; tracing turns on when both are set.
+
+## MCP server
+
+A read-only GDPR MCP server (tools `get_article`, `get_recital`, `search_gdpr`) is published
+at `http://localhost:8001/mcp`. In VS Code, add it to `.vscode/mcp.json`:
+
+```json
+{ "servers": { "gdpr": { "type": "http", "url": "http://localhost:8001/mcp" } } }
+```

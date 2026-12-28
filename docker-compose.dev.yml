@@ -1,0 +1,10 @@
+# Used by `make dev`: mounts ./app so code changes apply without a rebuild.
+# The API reloads on save; after editing the MCP server run `docker compose restart mcp`.
+services:
+  api:
+    command: uvicorn app.api:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/app
+    volumes:
+      - ./app:/app/app
+  mcp:
+    volumes:
+      - ./app:/app/app

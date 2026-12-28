@@ -1,0 +1,16 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.git/
+.env
+.env.*
+!.env.example
+evaluation/results/
+data/bm25_index/
+.github/
+docs/
+*.md
