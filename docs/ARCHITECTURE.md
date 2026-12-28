@@ -10,10 +10,10 @@ flowchart LR
     U[Browser / curl] -->|HTTP| API[FastAPI :8000]
     API --> Graph[LangGraph agent]
     Graph -->|LLM calls| LLM[Ollama]
-    Graph -->|hybrid search| VS[(pgvector)]
-    Graph --> BM25[(BM25 file)]
     Graph -->|checkpoints| PG[(Postgres)]
-    Graph -->|"Article N" lookups| MCP[FastMCP server :8001]
+    Graph -->|search_gdpr / exact lookups| MCP[FastMCP server :8001]
+    MCP -->|vector search| VS[(pgvector)]
+    MCP -->|keyword search| BM25[(BM25 file)]
     Graph -. traces .-> LF[Langfuse Cloud]
     VS --- PG
     Ingest[ingest job] --> VS
@@ -44,6 +44,8 @@ sequenceDiagram
     participant M as MCP server
     participant L as Ollama
     participant P as Postgres
+    participant V as pgvector
+    participant B as BM25 index
     C->>A: thread_id, message
     A->>G: invoke(message, config)
     G->>P: load conversation for thread_id
@@ -54,10 +56,13 @@ sequenceDiagram
         G->>L: rewrite as standalone question
     end
     G->>L: route_question
-    opt question names "Article N"
+    opt question names "Article N" / "Recital N"
         G->>M: get_article / get_recital
     end
-    G->>P: vector search (+ BM25 file, rerank)
+    G->>M: search_gdpr(query, limit)
+    M->>V: vector top-k
+    M->>B: BM25 top-k
+    M-->>G: RRF-fused, reranked passages
     G->>L: grade each document
     G->>L: generate
     G->>L: grade_hallucination, grade_answer_relevance
@@ -113,7 +118,7 @@ and test than one per loop, at the cost of not recording why a retry happened.
 - `summarize_history` runs LangChain's `SummarizationMiddleware`. Once the saved messages pass
   `HISTORY_SUMMARIZE_AT_TOKENS` (4000), the older ones are replaced by a model-written summary
   and the most recent `HISTORY_KEEP_TOKENS` (1000) stay verbatim. That keeps history, retrieved
-  passages and the answer inside the context window (`NUM_CTX`, 8192) instead of being silently
+  passages and the answer inside the context window (`NUM_CTX`, 16384) instead of being silently
   truncated by Ollama. The replacement is saved to the checkpoint, so the stored history stays
   small too. The middleware is built for `create_agent`, but its `before_model` hook only needs the
   messages, so it runs here as an ordinary graph node.
@@ -154,7 +159,7 @@ chunk, so normal starts take seconds. `make ingest` forces a rebuild.
 
 ## Retrieval
 
-`app/retrieval/hybrid.py`:
+`app/retrieval/hybrid.py`, called by MCP's `search_gdpr`:
 
 1. **Vector search**: top 8 (`RETRIEVAL_TOP_K`) from pgvector.
 2. **BM25**: top 8 from `rank-bm25` over the JSONL snapshot. Embeddings miss exact terms and
@@ -164,10 +169,11 @@ chunk, so normal starts take seconds. `make ingest` forces a rebuild.
 4. **Rerank**: a cross-encoder (`ms-marco-MiniLM-L-6-v2`) scores each (query, passage) pair
    and keeps the best 4 (`RERANK_TOP_N`).
 
-The `retrieve` node first extracts named provisions (`extract_references` matches "Article
-17", "Art. 6", "Recital 47") and fetches up to 3 through MCP. They go ahead of the search
-results with `exact_match=True`, which makes `grade_documents` keep them without an LLM call,
-and are truncated to `LOOKUP_MAX_CHARS` (3000) for the model's context.
+For each retrieval turn, the `retrieve` node calls MCP's `search_gdpr`. It also extracts named
+provisions (`extract_references` matches "Article 17", "Art. 6", "Recital 47") and fetches up
+to 3 through `get_article` / `get_recital`. Exact results go ahead of the search results with
+`exact_match=True`, so `grade_documents` keeps them without an LLM call; they are truncated to
+`LOOKUP_MAX_CHARS` (3000) for the model's context.
 
 BM25 is a plain file rather than a Postgres feature on purpose: at 691 chunks it is simple
 to build, test and reason about; it would not scale to a huge corpus.
@@ -184,9 +190,8 @@ annotated as such, with validated inputs:
 | `search_gdpr` | query (3-500 chars), limit 1-8 | hybrid search passages |
 
 The logic lives in `app/tools/gdpr.py`; `app/tools/client.py` is the agent's client. The agent
-uses `get_article` / `get_recital` for named provisions. Open-ended questions use hybrid
-search in-process, because an extra network hop would only add latency; `search_gdpr` is for
-external clients (VS Code, Claude Desktop). The MCP server is a required part of the stack.
+uses `search_gdpr` for every retrieval and `get_article` / `get_recital` for named provisions.
+External clients (e.g. VS Code) can use the same read-only tools. The MCP server is required.
 
 A provision number that doesn't exist (e.g. "Article 500") makes the tool return an error;
 the client logs it and continues with the other results.
@@ -212,7 +217,8 @@ start line and a total-time line. Follow it with `make logs`; `LOG_LEVEL` change
 
 **Langfuse** (optional): when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are both set,
 `trace_config()` in `app/observability.py` adds Langfuse's LangChain callback to every graph
-run, giving a nested trace per request. Eval runs appear too, with `eval-` thread ids.
+run, giving a trace per request grouped into a session by `thread_id`. MCP calls appear once
+under their tool names with inputs and outputs. Eval runs appear too, with `eval-` thread ids.
 
 ## Configuration
 
@@ -223,7 +229,7 @@ run, giving a nested trace per request. Eval runs appear too, with `eval-` threa
 | `OLLAMA_MODEL` | `qwen3:1.7b` | Pulled automatically if missing. |
 | `RETRIEVAL_TOP_K` / `RERANK_TOP_N` | 8 / 4 | Candidates per search / passages kept. |
 | `MAX_RETRIEVAL_RETRIES` | 2 | The shared rewrite budget. |
-| `NUM_CTX` | 8192 | Context window Ollama allocates (the model supports 32k; larger costs RAM and CPU time). |
+| `NUM_CTX` | 16384 | Context window Ollama allocates (the model supports 32k; larger costs RAM and CPU time). |
 | `HISTORY_SUMMARIZE_AT_TOKENS` / `HISTORY_KEEP_TOKENS` | 4000 / 1000 | When history is summarized, and how much recent history is kept verbatim. |
 | `LOOKUP_MAX_CHARS` | 3000 | Cap per named provision. |
 | `MCP_SERVER_URL` | `http://localhost:8001/mcp` | Compose points the API at `http://mcp:8001/mcp`. |
@@ -246,7 +252,7 @@ run, giving a nested trace per request. Eval runs appear too, with `eval-` threa
 | Failure | Result |
 |---|---|
 | Ollama killed for lack of memory | The model call raises; `/chat` returns 500. Free RAM or use a smaller model. |
-| MCP server unreachable | Questions naming an article fail with a 500; others still work. |
+| MCP server unreachable | Retrieval questions fail with a 500; direct responses still work. |
 | Postgres down | `/chat` fails on the checkpointer and vector search. |
 | Model returns an invalid structured grade | The node raises and the turn fails; there is no silent default. |
 | Retries exhausted without a good answer | The last draft is returned anyway; `grounded` and `retrieval_attempts` in the response show it. |

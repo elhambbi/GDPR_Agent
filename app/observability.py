@@ -21,8 +21,11 @@ def _langfuse_handler():
 
 
 def trace_config(thread_id: str) -> dict:
-    """The `config` for graph.invoke: the checkpointer thread id, plus tracing if enabled."""
-    config: dict = {"configurable": {"thread_id": thread_id}}
+    """Set the checkpoint thread id and group this turn in its Langfuse session."""
+    config: dict = {
+        "configurable": {"thread_id": thread_id},
+        "metadata": {"langfuse_session_id": thread_id},
+    }
     handler = _langfuse_handler()
     if handler is not None:
         config["callbacks"] = [handler]

@@ -50,6 +50,9 @@ ran out of memory. Check `make stats`, close other apps, or use a smaller model.
 All optional, in `.env` (see `.env.example`): the model, retrieval settings, and
 **Langfuse tracing**: create a free project at https://cloud.langfuse.com and set
 `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY`; tracing turns on when both are set.
+Chat turns sharing a thread ID are grouped into one Langfuse session. LangGraph records the
+workflow steps, and MCP calls appear under their actual tool names (`search_gdpr`, `get_article`,
+or `get_recital`) with their inputs and outputs.
 
 ## MCP server
 

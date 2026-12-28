@@ -6,18 +6,16 @@ It runs entirely locally (Ollama, pgvector); no cloud account or API key is need
 
 > Demo project. Answers come from the regulation's text and are **not legal advice**.
 
-## What this project demonstrates
+## RAG pipeline
 
-| Skill | Where |
+| Stage | Components |
 |---|---|
-| **Agentic RAG** | A LangGraph state machine summarizes long history, makes follow-ups standalone, routes each question, grades the retrieved passages, checks its own answer for hallucination and relevance, and rewrites the query and retries. One counter bounds every loop. |
-| **MCP** | A FastMCP server exposes the corpus as read-only tools (`get_article`, `get_recital`, `search_gdpr`). The agent is a real MCP client: named provisions ("What does Article 17 say?") are fetched through it. Any MCP client (e.g. VS Code) can use it too. |
-| **RAG engineering** | Hybrid retrieval: vector search + BM25 merged with Reciprocal Rank Fusion, then cross-encoder reranking. Structured (Pydantic) output drives routing and grading. |
-| **Evaluation** | `make eval` scores the agent on a golden set with deterministic metrics (citation recall, retrieval hit rate) and LLM-judged RAGAS metrics. |
-| **Observability** | Per-step console logs with timings, plus optional Langfuse tracing. |
-| **Engineering** | One-command Docker Compose stack (`make up`), Postgres for vectors and conversation memory, unit tests with a stubbed LLM, ruff and GitHub Actions CI. |
+| **Index** | Downloads the GDPR, chunks articles and recitals, stores embeddings in pgvector and text in a BM25 index. |
+| **Retrieve** | The agent calls MCP `search_gdpr` for hybrid vector + BM25 search, Reciprocal Rank Fusion and cross-encoder reranking. Named articles/recitals also use exact MCP lookups. |
+| **Answer** | LangGraph grades passages, generates a cited answer, checks grounding and relevance, and rewrites/retries within a shared limit. |
+| **State** | Postgres checkpoints conversations by thread; optional Langfuse tracing groups turns into sessions. |
 
-## How it works
+## Agent flow
 
 ```mermaid
 flowchart TD
@@ -25,7 +23,7 @@ flowchart TD
     A --> K[condense_question]
     K --> B{route_question}
     B -- direct --> G[generate]
-    B -- vectorstore --> C[retrieve<br/>MCP lookup + vector + BM25 + RRF + rerank]
+    B -- vectorstore --> C[retrieve<br/>MCP search + exact lookup]
     C --> D{grade_documents}
     D -- relevant docs<br/>or retries exhausted --> G
     D -- no relevant docs --> E[rewrite_query]
@@ -36,18 +34,6 @@ flowchart TD
     I -- relevant<br/>or retries exhausted --> J[finalize + cite]
     I -- off-topic --> E
 ```
-
-1. **Prepare**: long conversations are summarized once they pass a token threshold, and a
-   follow-up like "and its exceptions?" is rewritten into a standalone question.
-2. **Route**: greetings are answered directly; GDPR questions go to retrieval.
-3. **Retrieve**: any named "Article N" / "Recital N" is fetched exactly via MCP; the
-   question also runs through hybrid search (top 8 vector + top 8 BM25, fused with RRF,
-   reranked to the best 4).
-4. **Grade**: the LLM drops irrelevant passages; if none are left, it rewrites the query and
-   retries.
-5. **Generate**: answers from the retrieved text only, citing sources like `[GDPR Art. 6]`.
-6. **Verify**: the answer is checked for grounding and relevance; failures trigger a rewrite
-   and another pass, up to `MAX_RETRIEVAL_RETRIES` (default 2), then the last answer is returned.
 
 Details, edge cases and design trade-offs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 

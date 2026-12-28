@@ -1192,7 +1192,7 @@ dev = [
 requires-dist = [
     { name = "datasets", specifier = ">=2.20" },
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "fastmcp", specifier = ">=2.12" },
+    { name = "fastmcp", specifier = ">=4.2.11" },
     { name = "langchain", specifier = ">=0.3" },
     { name = "langchain-core", specifier = ">=0.3.40" },
     { name = "langchain-huggingface", specifier = ">=0.1.2" },

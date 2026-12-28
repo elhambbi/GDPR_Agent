@@ -23,7 +23,7 @@ dependencies = [
     "langfuse>=2.50",
     "ragas>=0.4.4,<0.5",
     "datasets>=2.20",
-    "fastmcp>=2.12",
+    "fastmcp>=4.2.11",
 ]
 
 [project.optional-dependencies]

@@ -1,5 +1,6 @@
 """All settings, read from the environment / .env."""
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -11,7 +12,11 @@ SPARSE_INDEX_PATH = REPO_ROOT / "data" / "bm25_index" / "gdpr.jsonl"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=REPO_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
     # Postgres (pgvector chunks + LangGraph checkpoints)
     postgres_host: str = "localhost"
@@ -68,4 +73,9 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    environment: dict[str, str] = {}
+    for field_name in Settings.model_fields:
+        value = os.getenv(field_name.upper())
+        if value is not None:
+            environment[field_name] = value
+    return Settings(**environment)

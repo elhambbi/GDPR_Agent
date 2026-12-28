@@ -18,8 +18,7 @@ from app.agent.prompts import (
 from app.agent.state import AgentState
 from app.llm import build_llm
 from app.logging_utils import logger
-from app.retrieval.hybrid import hybrid_retrieve
-from app.tools.client import fetch_provisions
+from app.tools.client import fetch_provisions, search_documents
 from app.tools.gdpr import extract_references
 
 
@@ -51,11 +50,11 @@ def retrieve(state: AgentState) -> dict:
     query = state.get("rewritten_question") or state["question"]
     # An explicitly named "Article N" / "Recital N" is fetched exactly (via MCP), since
     # similarity search can miss it.
-    references = extract_references(state["question"])
+    references = extract_references(query)
     exact = fetch_provisions(references) if references else []
     if references:
         logger.info("   references=%s -> exact=%s", references, [d.metadata["citation"] for d in exact])
-    hybrid = hybrid_retrieve(query)
+    hybrid = search_documents(query)
     exact_citations = {d.metadata["citation"] for d in exact}
     documents = exact + [d for d in hybrid if d.metadata.get("citation") not in exact_citations]
     return {"documents": documents}

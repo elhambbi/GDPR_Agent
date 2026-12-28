@@ -59,6 +59,37 @@ def test_rewrite_query_increments_attempts(monkeypatch, make_stub_llm):
     assert result["retrieval_attempts"] == 2
 
 
+def test_retrieve_uses_rewritten_question_for_exact_references(monkeypatch):
+    references = []
+    monkeypatch.setattr(nodes, "fetch_provisions", lambda refs: references.append(refs) or [])
+    monkeypatch.setattr(nodes, "search_documents", lambda _query: [])
+
+    nodes.retrieve(
+        {
+            "question": "And what are its exceptions?",
+            "rewritten_question": "What are the exceptions to GDPR Article 17?",
+        }
+    )
+
+    assert references == [[("article", 17)]]
+
+
+def test_retrieve_calls_mcp_search_with_effective_query(monkeypatch, sample_documents):
+    queries = []
+    monkeypatch.setattr(nodes, "search_documents", lambda query: queries.append(query) or sample_documents)
+    monkeypatch.setattr(nodes, "fetch_provisions", lambda _references: [])
+
+    result = nodes.retrieve(
+        {
+            "question": "And its exceptions?",
+            "rewritten_question": "What does GDPR Article 17 say about exceptions?",
+        }
+    )
+
+    assert queries == ["What does GDPR Article 17 say about exceptions?"]
+    assert result["documents"] == sample_documents
+
+
 def test_generate_builds_citations_from_documents(monkeypatch, make_stub_llm, sample_documents):
     monkeypatch.setattr(nodes, "build_llm", lambda *a, **k: make_stub_llm(["Here is the answer."]))
     state = {"documents": sample_documents, "messages": [HumanMessage(content="question?")]}
