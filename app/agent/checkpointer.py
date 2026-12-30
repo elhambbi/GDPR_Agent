@@ -14,9 +14,11 @@ _CONNECTION_KWARGS = {"autocommit": True, "prepare_threshold": 0, "row_factory":
 @lru_cache
 def get_checkpointer() -> PostgresSaver:
     settings = get_settings()
+    # Cap concurrent PostgreSQL connections; additional work waits for one to be available.
     pool = ConnectionPool(
         conninfo=settings.postgres_dsn, max_size=5, kwargs=_CONNECTION_KWARGS, open=True
     )
     checkpointer = PostgresSaver(pool)
-    checkpointer.setup()  # creates the tables on first run
+    # PostgresSaver creates its tables and applies pending migrations (schema link in README Resources).
+    checkpointer.setup()
     return checkpointer

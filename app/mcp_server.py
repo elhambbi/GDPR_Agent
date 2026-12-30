@@ -7,7 +7,7 @@ from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from pydantic import Field
 
-from app.config import get_settings
+from app.config import MCP_SEARCH_MAX_LIMIT, get_settings
 from app.logging_utils import logger, setup_logging
 from app.tools import gdpr
 
@@ -43,7 +43,10 @@ def get_recital(number: Annotated[int, Field(ge=1, le=173, description="Recital 
 @mcp.tool(annotations=_READ_ONLY)
 def search_gdpr(
     query: Annotated[str, Field(min_length=3, max_length=500, description="Question or keywords")],
-    limit: Annotated[int, Field(ge=1, le=8, description="Maximum number of passages")] = 4,
+    limit: Annotated[
+        int,
+        Field(ge=1, le=MCP_SEARCH_MAX_LIMIT, description="Maximum number of passages"),
+    ] = get_settings().mcp_search_default_limit,
 ) -> list[dict]:
     """Hybrid search (semantic + keyword, reranked) over GDPR articles and recitals."""
     logger.info("search_gdpr(%r, limit=%d)", query, limit)

@@ -1,14 +1,21 @@
 """Hybrid retrieval: vector search + BM25, fused with Reciprocal Rank Fusion, then
 reranked by a cross-encoder. BM25 catches exact terms that embeddings miss."""
 
+from functools import lru_cache
+
 from langchain_core.documents import Document
+from sentence_transformers import CrossEncoder
 
 from app.config import get_settings
-from app.llm import get_reranker
 from app.retrieval.sparse import SparseHit, get_sparse_index
 from app.retrieval.vectorstore import get_vectorstore
 
 RRF_K = 60  # standard constant from the original RRF paper
+
+
+@lru_cache
+def get_reranker() -> CrossEncoder:
+    return CrossEncoder(get_settings().reranker_model)
 
 
 def _doc_key(doc: Document) -> str:

@@ -4,11 +4,14 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 KNOWLEDGE_BASE_DIR = REPO_ROOT / "data" / "knowledge_base" / "gdpr"
 SPARSE_INDEX_PATH = REPO_ROOT / "data" / "bm25_index" / "gdpr.jsonl"
+# Maximum limit accepted by the MCP search tool.
+MCP_SEARCH_MAX_LIMIT = 8
 
 
 class Settings(BaseSettings):
@@ -43,6 +46,8 @@ class Settings(BaseSettings):
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
     # Retrieval tuning
+    chunk_size: int = 800
+    chunk_overlap: int = 120
     retrieval_top_k: int = 8
     rerank_top_n: int = 4
     max_retrieval_retries: int = 2
@@ -54,6 +59,8 @@ class Settings(BaseSettings):
 
     # MCP server: the agent fetches explicit "Article N" / "Recital N" through it.
     mcp_server_url: str = "http://localhost:8001/mcp"
+    # Default MCP result limit; final results are capped by rerank_top_n.
+    mcp_search_default_limit: int = Field(default=4, ge=1, le=MCP_SEARCH_MAX_LIMIT)
     mcp_host: str = "0.0.0.0"
     mcp_port: int = 8001
     mcp_timeout_seconds: float = 10.0

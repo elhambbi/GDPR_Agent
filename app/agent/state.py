@@ -11,7 +11,7 @@ class AgentState(TypedDict):
     messages: Annotated[list[BaseMessage], add_messages]
 
     question: str
-    rewritten_question: str | None
+    rewritten_question: str | None  # standalone
     route: str  # "vectorstore" | "direct"
     documents: list[Document]
     generation: str

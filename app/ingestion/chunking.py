@@ -3,10 +3,17 @@
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
+from app.config import get_settings
+
 
 def chunk_documents(
-    documents: list[Document], chunk_size: int = 800, chunk_overlap: int = 120
+    documents: list[Document],
+    chunk_size: int | None = None,
+    chunk_overlap: int | None = None,
 ) -> list[Document]:
+    settings = get_settings()
+    chunk_size = chunk_size if chunk_size is not None else settings.chunk_size
+    chunk_overlap = chunk_overlap if chunk_overlap is not None else settings.chunk_overlap
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,

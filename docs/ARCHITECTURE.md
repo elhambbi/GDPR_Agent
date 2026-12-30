@@ -211,9 +211,9 @@ created on first use. History is summarized when it grows (see "Conversation his
 
 ## Logging and tracing
 
-**Console**: `logged_node` in `app/logging_utils.py` logs `-> node`, then `<- node (seconds)`
-with a short summary of the update, or the full traceback if the node fails. `/chat` adds a
-start line and a total-time line. Follow it with `make logs`; `LOG_LEVEL` changes verbosity.
+**Console**: `logged_node` in `app/logging_utils.py` logs node start and duration, or the full
+traceback if the node fails. `/chat` adds a start line and a total-time line. Follow it with
+`make logs`; `LOG_LEVEL` changes verbosity.
 
 **Langfuse** (optional): when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are both set,
 `trace_config()` in `app/observability.py` adds Langfuse's LangChain callback to every graph
@@ -227,11 +227,13 @@ under their tool names with inputs and outputs. Eval runs appear too, with `eval
 | Setting | Default | Notes |
 |---|---|---|
 | `OLLAMA_MODEL` | `qwen3:1.7b` | Pulled automatically if missing. |
+| `CHUNK_SIZE` / `CHUNK_OVERLAP` | 800 / 120 | Character size and overlap for recursive GDPR text chunking. |
 | `RETRIEVAL_TOP_K` / `RERANK_TOP_N` | 8 / 4 | Candidates per search / passages kept. |
 | `MAX_RETRIEVAL_RETRIES` | 2 | The shared rewrite budget. |
 | `NUM_CTX` | 16384 | Context window Ollama allocates (the model supports 32k; larger costs RAM and CPU time). |
 | `HISTORY_SUMMARIZE_AT_TOKENS` / `HISTORY_KEEP_TOKENS` | 4000 / 1000 | When history is summarized, and how much recent history is kept verbatim. |
 | `LOOKUP_MAX_CHARS` | 3000 | Cap per named provision. |
+| `MCP_SEARCH_DEFAULT_LIMIT` | 4 | Default passages returned by MCP search when `limit` is omitted (1-8). |
 | `MCP_SERVER_URL` | `http://localhost:8001/mcp` | Compose points the API at `http://mcp:8001/mcp`. |
 | `POSTGRES_*` | `gdpr_rag` / `change-me` | Host is `postgres` in compose. |
 | `LANGFUSE_*` | empty | Tracing on when both keys are set. |

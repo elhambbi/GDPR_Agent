@@ -8,7 +8,7 @@ from fastmcp.telemetry import suppress_fastmcp_telemetry
 from langchain_core.documents import Document
 from langfuse import get_client
 
-from app.config import get_settings
+from app.config import MCP_SEARCH_MAX_LIMIT, get_settings
 from app.logging_utils import logger
 
 MAX_REFERENCES = 3  # provisions are long and the local model's context is small
@@ -21,6 +21,7 @@ async def _call_tool(client: Client, name: str, arguments: dict):
     with get_client().start_as_current_observation(
         as_type="tool", name=name, input=arguments
     ) as observation:
+        # Avoid duplicate telemetry; this call is already traced by Langfuse.
         with suppress_fastmcp_telemetry():
             result = await client.call_tool(name, arguments)
         observation.update(output=result.structured_content)
@@ -72,6 +73,6 @@ def search_documents(query: str, transport=None) -> list[Document]:
     """Search via MCP, returning the same documents used by the agent's retrieval node."""
     settings = get_settings()
     transport = transport or settings.mcp_server_url
-    limit = min(settings.rerank_top_n, 8)
+    limit = min(settings.rerank_top_n, MCP_SEARCH_MAX_LIMIT)
     provisions = asyncio.run(_search_via_mcp(transport, query, limit))
     return [_to_document(provision) for provision in provisions]

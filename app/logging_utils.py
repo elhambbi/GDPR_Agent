@@ -1,4 +1,4 @@
-"""Console logging: one line per graph node, with timing and a short summary of its result."""
+"""Console logging for application and graph execution."""
 
 import logging
 import os
@@ -16,21 +16,8 @@ def setup_logging() -> None:
     )
 
 
-def _summarize(update: dict) -> str:
-    parts = []
-    for key, value in update.items():
-        if key == "documents":
-            value = [doc.metadata.get("citation", "?") for doc in value]
-        elif key == "messages":
-            value = f"+{len(value)}"
-        elif isinstance(value, str) and len(value) > 120:
-            value = value[:120].replace("\n", " ") + "..."
-        parts.append(f"{key}={value!r}")
-    return ", ".join(parts)
-
-
 def logged_node(name: str, func):
-    """Wrap a graph node so its start, duration and result (or failure) are logged."""
+    """Log a graph node's start, duration, or failure."""
 
     @wraps(func)
     def wrapper(state):
@@ -41,7 +28,7 @@ def logged_node(name: str, func):
         except Exception:
             logger.exception("!! %s failed after %.1fs", name, time.perf_counter() - start)
             raise
-        logger.info("<- %s (%.1fs) %s", name, time.perf_counter() - start, _summarize(update))
+        logger.info("<- %s (%.1fs)", name, time.perf_counter() - start)
         return update
 
     return wrapper

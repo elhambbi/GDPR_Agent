@@ -5,6 +5,9 @@ def test_settings_reads_environment_variables(monkeypatch):
     monkeypatch.setenv("OLLAMA_MODEL", "qwen3:4b")
     monkeypatch.setenv("NUM_CTX", "8192")
     monkeypatch.setenv("RETRIEVAL_TOP_K", "12")
+    monkeypatch.setenv("CHUNK_SIZE", "1000")
+    monkeypatch.setenv("CHUNK_OVERLAP", "150")
+    monkeypatch.setenv("MCP_SEARCH_DEFAULT_LIMIT", "3")
 
     get_settings.cache_clear()
     try:
@@ -15,3 +18,6 @@ def test_settings_reads_environment_variables(monkeypatch):
     assert settings.ollama_model == "qwen3:4b"
     assert settings.num_ctx == 8192
     assert settings.retrieval_top_k == 12
+    assert settings.chunk_size == 1000
+    assert settings.chunk_overlap == 150
+    assert settings.mcp_search_default_limit == 3

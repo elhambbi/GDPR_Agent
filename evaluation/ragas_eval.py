@@ -7,7 +7,8 @@ from ragas.llms import LangchainLLMWrapper
 from ragas.metrics import Faithfulness, LLMContextPrecisionWithoutReference, ResponseRelevancy
 from ragas.run_config import RunConfig
 
-from app.llm import build_llm, get_embeddings
+from app.llm import build_llm
+from app.retrieval.vectorstore import get_embeddings
 
 
 def run_ragas(records: list[dict]) -> tuple[dict, dict]:

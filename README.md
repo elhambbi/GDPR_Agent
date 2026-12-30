@@ -4,8 +4,6 @@ A self-correcting, **agentic RAG** assistant over the full text of the GDPR (99 
 173 recitals), built with **LangGraph**, a **FastMCP** tool server and **hybrid retrieval**.
 It runs entirely locally (Ollama, pgvector); no cloud account or API key is needed.
 
-The GDPR corpus: [xerj-org/corpus-eurlex-core](https://github.com/xerj-org/corpus-eurlex-core) repository.
-
 > Answers come from the regulation's text and are **not legal advice**.
 
 ## RAG pipeline
@@ -23,7 +21,7 @@ The GDPR corpus: [xerj-org/corpus-eurlex-core](https://github.com/xerj-org/corpu
 ```mermaid
 flowchart TD
     S[summarize_history] --> A[load_turn]
-    A --> K[condense_question]
+    A --> K[condense_question (standalone)]
     K --> B{route_question}
     B -- direct --> G[generate]
     B -- vectorstore --> C[retrieve<br/>MCP search + exact lookup]
@@ -95,3 +93,20 @@ data/knowledge_base/gdpr/   the corpus, downloaded on first run (source and lice
 evaluation/        golden set, metrics, RAGAS runner
 tests/
 ```
+
+## Possible improvements
+
+- Add stemming or synonym/query expansion for GDPR terms.
+- Boost exact article, recital, and legal identifier matches.
+- Tune BM25 and hybrid retrieval parameters against the golden set.
+
+## Resources
+
+- [GDPR corpus](https://github.com/xerj-org/corpus-eurlex-core)
+- [Qwen3 1.7B](https://ollama.com/library/qwen3)
+- [BGE-small-en-v1.5 embeddings](https://huggingface.co/BAAI/bge-small-en-v1.5)
+- [MS MARCO MiniLM reranker](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2)
+- [BM25 (`rank-bm25`)](https://github.com/dorianbrown/rank_bm25)
+- [LangChain RecursiveCharacterTextSplitter](https://docs.langchain.com/oss/python/integrations/splitters/recursive_text_splitter)
+- [LangGraph Postgres checkpoint schema and migrations](https://github.com/langchain-ai/langgraph/blob/main/libs/checkpoint-postgres/langgraph/checkpoint/postgres/base.py)
+- [pgvector](https://github.com/pgvector/pgvector)
