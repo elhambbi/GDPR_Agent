@@ -1,4 +1,4 @@
-# GDPR RAG Agent
+# GDPR RAG-based AI Agent
 
 A self-correcting, **agentic RAG** assistant over the full text of the GDPR (99 articles,
 173 recitals), built with **LangGraph**, a **FastMCP** tool server and **hybrid retrieval**.
@@ -110,3 +110,7 @@ tests/
 - [LangChain RecursiveCharacterTextSplitter](https://docs.langchain.com/oss/python/integrations/splitters/recursive_text_splitter)
 - [LangGraph Postgres checkpoint schema and migrations](https://github.com/langchain-ai/langgraph/blob/main/libs/checkpoint-postgres/langgraph/checkpoint/postgres/base.py)
 - [pgvector](https://github.com/pgvector/pgvector)
+
+## Example
+
+![GDPR Assistant chat example](chat_example.png)
