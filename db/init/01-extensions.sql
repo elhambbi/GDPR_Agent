@@ -1,2 +1,2 @@
--- Runs once, on the Postgres container's first boot (docker-entrypoint-initdb.d).
+-- Enable PostgreSQL's pgvector extension to store and query embeddings (runs on first database initialization).
 CREATE EXTENSION IF NOT EXISTS vector;
