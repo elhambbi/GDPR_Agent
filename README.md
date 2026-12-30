@@ -20,20 +20,20 @@ It runs entirely locally (Ollama, pgvector); no cloud account or API key is need
 
 ```mermaid
 flowchart TD
-    S[summarize_history] --> A[load_turn]
-    A --> K[condense_question (standalone)]
-    K --> B{route_question}
-    B -- direct --> G[generate]
-    B -- vectorstore --> C[retrieve<br/>MCP search + exact lookup]
-    C --> D{grade_documents}
-    D -- relevant docs<br/>or retries exhausted --> G
-    D -- no relevant docs --> E[rewrite_query]
+    S["summarize_history"] --> A["load_turn"]
+    A --> K["condense_question"]
+    K --> B{"route_question"}
+    B -->|direct| G["generate"]
+    B -->|vectorstore| C["retrieve: MCP search + exact lookup"]
+    C --> D{"grade_documents"}
+    D -->|relevant docs or retries exhausted| G
+    D -->|no relevant docs| E["rewrite_query"]
     E --> C
-    G --> H{grade_hallucination}
-    H -- grounded<br/>or retries exhausted --> I{grade_answer_relevance}
-    H -- ungrounded --> E
-    I -- relevant<br/>or retries exhausted --> J[finalize + cite]
-    I -- off-topic --> E
+    G --> H{"grade_hallucination"}
+    H -->|grounded or retries exhausted| I{"grade_answer_relevance"}
+    H -->|ungrounded| E
+    I -->|relevant or retries exhausted| J["finalize + cite"]
+    I -->|off-topic| E
 ```
 
 Details, edge cases and design trade-offs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
