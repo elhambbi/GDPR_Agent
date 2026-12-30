@@ -4,7 +4,9 @@ A self-correcting, **agentic RAG** assistant over the full text of the GDPR (99 
 173 recitals), built with **LangGraph**, a **FastMCP** tool server and **hybrid retrieval**.
 It runs entirely locally (Ollama, pgvector); no cloud account or API key is needed.
 
-> Demo project. Answers come from the regulation's text and are **not legal advice**.
+The GDPR corpus: [xerj-org/corpus-eurlex-core](https://github.com/xerj-org/corpus-eurlex-core) repository.
+
+> Answers come from the regulation's text and are **not legal advice**.
 
 ## RAG pipeline
 
@@ -14,6 +16,7 @@ It runs entirely locally (Ollama, pgvector); no cloud account or API key is need
 | **Retrieve** | The agent calls MCP `search_gdpr` for hybrid vector + BM25 search, Reciprocal Rank Fusion and cross-encoder reranking. Named articles/recitals also use exact MCP lookups. |
 | **Answer** | LangGraph grades passages, generates a cited answer, checks grounding and relevance, and rewrites/retries within a shared limit. |
 | **State** | Postgres checkpoints conversations by thread; optional Langfuse tracing groups turns into sessions. |
+
 
 ## Agent flow
 
@@ -92,10 +95,3 @@ data/knowledge_base/gdpr/   the corpus, downloaded on first run (source and lice
 evaluation/        golden set, metrics, RAGAS runner
 tests/
 ```
-
-## Limitations
-
-Small local models sometimes misgrade or mis-cite; the self-check loop reduces this but does
-not remove it, so run `make eval` and trust your own numbers. The corpus is the GDPR only
-(not e.g. the EU AI Act). The GDPR text is reused under the EU reuse policy, with attribution
-in [SOURCE.md](data/knowledge_base/gdpr/SOURCE.md). Not legal advice.
