@@ -63,7 +63,8 @@ class Settings(BaseSettings):
     mcp_search_default_limit: int = Field(default=4, ge=1, le=MCP_SEARCH_MAX_LIMIT)
     mcp_host: str = "0.0.0.0"
     mcp_port: int = 8001
-    mcp_timeout_seconds: float = 10.0
+    # The first search after startup may need to download and load the embedding/reranker models.
+    mcp_timeout_seconds: float = 120.0
     lookup_max_chars: int = 3000  # per provision; the local model's context is small
 
     @property

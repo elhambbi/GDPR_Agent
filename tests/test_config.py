@@ -1,4 +1,4 @@
-from app.config import get_settings
+from app.config import Settings, get_settings
 
 
 def test_settings_reads_environment_variables(monkeypatch):
@@ -21,3 +21,8 @@ def test_settings_reads_environment_variables(monkeypatch):
     assert settings.chunk_size == 1000
     assert settings.chunk_overlap == 150
     assert settings.mcp_search_default_limit == 3
+
+
+def test_mcp_timeout_allows_cold_model_startup(monkeypatch):
+    monkeypatch.delenv("MCP_TIMEOUT_SECONDS", raising=False)
+    assert Settings(_env_file=None).mcp_timeout_seconds == 120.0

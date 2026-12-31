@@ -4,6 +4,7 @@ import logging
 import os
 import time
 from functools import wraps
+from inspect import iscoroutinefunction
 
 logger = logging.getLogger("app.agent")
 
@@ -18,6 +19,21 @@ def setup_logging() -> None:
 
 def logged_node(name: str, func):
     """Log a graph node's start, duration, or failure."""
+
+    if iscoroutinefunction(func):
+        @wraps(func)
+        async def async_wrapper(state):
+            logger.info("-> %s", name)
+            start = time.perf_counter()
+            try:
+                update = await func(state)
+            except Exception:
+                logger.exception("!! %s failed after %.1fs", name, time.perf_counter() - start)
+                raise
+            logger.info("<- %s (%.1fs)", name, time.perf_counter() - start)
+            return update
+
+        return async_wrapper
 
     @wraps(func)
     def wrapper(state):

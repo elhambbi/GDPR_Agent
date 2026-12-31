@@ -1,6 +1,8 @@
 """Graph nodes. Routing and grading use structured output, so the edges in graph.py branch
 on typed fields instead of parsing free text."""
 
+import asyncio
+
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from app.agent.prompts import (
@@ -46,15 +48,22 @@ def route_question(state: AgentState) -> dict:
     return {"route": decision.datasource}
 
 
-def retrieve(state: AgentState) -> dict:
+async def retrieve(state: AgentState) -> dict:
     query = state.get("rewritten_question") or state["question"]
     # An explicitly named "Article N" / "Recital N" is fetched exactly (via MCP), since
     # similarity search can miss it.
     references = extract_references(query)
-    exact = fetch_provisions(references) if references else []
+    if references:
+        exact, hybrid = await asyncio.gather(
+            fetch_provisions(references),
+            search_documents(query),
+        )
+    else:
+        exact = []
+        hybrid = await search_documents(query)
+
     if references:
         logger.info("   references=%s -> exact=%s", references, [d.metadata["citation"] for d in exact])
-    hybrid = search_documents(query)
     exact_citations = {d.metadata["citation"] for d in exact}
     documents = exact + [d for d in hybrid if d.metadata.get("citation") not in exact_citations]
     return {"documents": documents}

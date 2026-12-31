@@ -1,7 +1,5 @@
 """The agent's MCP client for exact provision lookups and hybrid GDPR search."""
 
-import asyncio
-
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 from fastmcp.telemetry import suppress_fastmcp_telemetry
@@ -62,17 +60,17 @@ def _to_document(provision: dict, *, exact_match: bool = False) -> Document:
     return Document(page_content=text, metadata=metadata)
 
 
-def fetch_provisions(references: list[tuple[str, int]], transport=None) -> list[Document]:
+async def fetch_provisions(references: list[tuple[str, int]], transport=None) -> list[Document]:
     """`transport` overrides MCP_SERVER_URL (e.g. a FastMCP instance, in tests)."""
     transport = transport or get_settings().mcp_server_url
-    provisions = asyncio.run(_fetch_via_mcp(transport, references[:MAX_REFERENCES]))
+    provisions = await _fetch_via_mcp(transport, references[:MAX_REFERENCES])
     return [_to_document(p, exact_match=True) for p in provisions]
 
 
-def search_documents(query: str, transport=None) -> list[Document]:
+async def search_documents(query: str, transport=None) -> list[Document]:
     """Search via MCP, returning the same documents used by the agent's retrieval node."""
     settings = get_settings()
     transport = transport or settings.mcp_server_url
     limit = min(settings.rerank_top_n, MCP_SEARCH_MAX_LIMIT)
-    provisions = asyncio.run(_search_via_mcp(transport, query, limit))
+    provisions = await _search_via_mcp(transport, query, limit)
     return [_to_document(provision) for provision in provisions]

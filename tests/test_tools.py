@@ -46,15 +46,17 @@ async def test_mcp_server_exposes_read_only_tools_and_validates_input():
             await client.call_tool("get_article", {"number": 500})
 
 
-def test_fetch_provisions_through_mcp_marks_exact_matches_and_truncates(monkeypatch):
+@pytest.mark.asyncio
+async def test_fetch_provisions_through_mcp_marks_exact_matches_and_truncates(monkeypatch):
     monkeypatch.setattr(tool_client.get_settings(), "lookup_max_chars", 200)
-    docs = tool_client.fetch_provisions([("article", 17), ("article", 500)], transport=mcp)
+    docs = await tool_client.fetch_provisions([("article", 17), ("article", 500)], transport=mcp)
     assert [d.metadata["citation"] for d in docs] == ["GDPR Art. 17"]
     assert docs[0].metadata["exact_match"] is True
     assert docs[0].page_content.endswith("[...truncated]")
 
 
-def test_fetch_provisions_traces_mcp_tool_call(monkeypatch):
+@pytest.mark.asyncio
+async def test_fetch_provisions_traces_mcp_tool_call(monkeypatch):
     class Observation:
         def __init__(self):
             self.output = None
@@ -82,7 +84,7 @@ def test_fetch_provisions_traces_mcp_tool_call(monkeypatch):
     monkeypatch.setattr(tool_client, "get_settings", lambda: settings)
     monkeypatch.setattr(tool_client, "get_client", lambda: langfuse)
 
-    docs = tool_client.fetch_provisions([("recital", 47)], transport=mcp)
+    docs = await tool_client.fetch_provisions([("recital", 47)], transport=mcp)
 
     assert len(langfuse.observations) == 1
     parameters, observation = langfuse.observations[0]
@@ -95,7 +97,8 @@ def test_fetch_provisions_traces_mcp_tool_call(monkeypatch):
     assert docs[0].metadata["citation"] == "GDPR Recital 47"
 
 
-def test_search_documents_calls_mcp_and_traces_search(monkeypatch):
+@pytest.mark.asyncio
+async def test_search_documents_calls_mcp_and_traces_search(monkeypatch):
     from contextlib import contextmanager
 
     calls = []
@@ -146,7 +149,7 @@ def test_search_documents_calls_mcp_and_traces_search(monkeypatch):
     monkeypatch.setattr(tool_client, "get_client", lambda: langfuse)
     monkeypatch.setattr(tool_client, "suppress_fastmcp_telemetry", suppress_telemetry)
 
-    docs = tool_client.search_documents("lawfulness", transport=search_server)
+    docs = await tool_client.search_documents("lawfulness", transport=search_server)
 
     assert calls == [("lawfulness", 4)]
     assert suppressions == [True]

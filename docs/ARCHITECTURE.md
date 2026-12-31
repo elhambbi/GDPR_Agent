@@ -47,7 +47,7 @@ sequenceDiagram
     participant V as pgvector
     participant B as BM25 index
     C->>A: thread_id, message
-    A->>G: invoke(message, config)
+    A->>G: ainvoke(message, config)
     G->>P: load conversation for thread_id
     opt history over the token threshold
         G->>L: summarize older messages
@@ -56,13 +56,16 @@ sequenceDiagram
         G->>L: rewrite as standalone question
     end
     G->>L: route_question
-    opt question names "Article N" / "Recital N"
-        G->>M: get_article / get_recital
+    par named provision lookup (when applicable)
+        opt question names "Article N" / "Recital N"
+            G->>M: get_article / get_recital
+        end
+    and hybrid search
+        G->>M: search_gdpr(query, limit)
+        M->>V: vector top-k
+        M->>B: BM25 top-k
+        M-->>G: RRF-fused, reranked passages
     end
-    G->>M: search_gdpr(query, limit)
-    M->>V: vector top-k
-    M->>B: BM25 top-k
-    M-->>G: RRF-fused, reranked passages
     G->>L: grade each document
     G->>L: generate
     G->>L: grade_hallucination, grade_answer_relevance
@@ -70,10 +73,11 @@ sequenceDiagram
     A-->>C: answer, citations, route, grounded, attempts
 ```
 
-`/chat` is synchronous: one HTTP request runs the whole graph. On a CPU the model produces
-roughly 10 tokens per second, so a turn that retrieves takes tens of seconds (about 8 LLM
-calls: route, up to 4 document grades, generate, 2 answer checks, plus 1 per rewrite,
-1 to make a follow-up standalone, and an occasional summary).
+`/chat` and the graph use async invocation, so waiting on MCP and checkpoint I/O does not block
+the event loop. The synchronous model nodes run through LangGraph's worker pool; async does not
+make Ollama generate faster. On a CPU the model produces roughly 10 tokens per second, so a turn
+that retrieves takes tens of seconds (about 8 LLM calls: route, up to 4 document grades, generate,
+2 answer checks, plus 1 per rewrite, 1 to make a follow-up standalone, and an occasional summary).
 
 ## Graph state
 
@@ -171,9 +175,10 @@ chunk, so normal starts take seconds. `make ingest` forces a rebuild.
 
 For each retrieval turn, the `retrieve` node calls MCP's `search_gdpr`. It also extracts named
 provisions (`extract_references` matches "Article 17", "Art. 6", "Recital 47") and fetches up
-to 3 through `get_article` / `get_recital`. Exact results go ahead of the search results with
-`exact_match=True`, so `grade_documents` keeps them without an LLM call; they are truncated to
-`LOOKUP_MAX_CHARS` (3000) for the model's context.
+to 3 through `get_article` / `get_recital`. These independent MCP calls run concurrently.
+Exact results go ahead of the search results with `exact_match=True`, so `grade_documents`
+keeps them without an LLM call; they are truncated to `LOOKUP_MAX_CHARS` (3000) for the
+model's context.
 
 BM25 is a plain file rather than a Postgres feature on purpose: at 691 chunks it is simple
 to build, test and reason about; it would not scale to a huge corpus.
@@ -204,7 +209,7 @@ rest.
 
 ## Memory
 
-`app/agent/checkpointer.py` uses LangGraph's `PostgresSaver` (a small connection pool).
+`app/agent/checkpointer.py` uses LangGraph's `AsyncPostgresSaver` (a small async connection pool).
 Conversations are isolated by `thread_id`; the chat page generates one per browser tab. Tables are
 created on first use. History is summarized when it grows (see "Conversation history").
 `make eval` builds the graph without a checkpointer, so each eval question is a fresh conversation.
@@ -234,6 +239,7 @@ under their tool names with inputs and outputs. Eval runs appear too, with `eval
 | `HISTORY_SUMMARIZE_AT_TOKENS` / `HISTORY_KEEP_TOKENS` | 4000 / 1000 | When history is summarized, and how much recent history is kept verbatim. |
 | `LOOKUP_MAX_CHARS` | 3000 | Cap per named provision. |
 | `MCP_SEARCH_DEFAULT_LIMIT` | 4 | Default passages returned by MCP search when `limit` is omitted (1-8). |
+| `MCP_TIMEOUT_SECONDS` | 120 | MCP call timeout; allows for cold embedding/reranker model startup. |
 | `MCP_SERVER_URL` | `http://localhost:8001/mcp` | Compose points the API at `http://mcp:8001/mcp`. |
 | `POSTGRES_*` | `gdpr_rag` / `change-me` | Host is `postgres` in compose. |
 | `LANGFUSE_*` | empty | Tracing on when both keys are set. |

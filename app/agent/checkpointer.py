@@ -1,24 +1,26 @@
 """Postgres-backed conversation memory, one conversation per `thread_id`."""
 
-from functools import lru_cache
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
-from langgraph.checkpoint.postgres import PostgresSaver
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
-from psycopg_pool import ConnectionPool
+from psycopg_pool import AsyncConnectionPool
 
 from app.config import get_settings
 
 _CONNECTION_KWARGS = {"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row}
 
 
-@lru_cache
-def get_checkpointer() -> PostgresSaver:
+@asynccontextmanager
+async def open_checkpointer() -> AsyncIterator[AsyncPostgresSaver]:
+    """Keep the async connection pool alive for the app's lifespan."""
     settings = get_settings()
     # Cap concurrent PostgreSQL connections; additional work waits for one to be available.
-    pool = ConnectionPool(
-        conninfo=settings.postgres_dsn, max_size=5, kwargs=_CONNECTION_KWARGS, open=True
-    )
-    checkpointer = PostgresSaver(pool)
-    # PostgresSaver creates its tables and applies pending migrations (schema link in README Resources).
-    checkpointer.setup()
-    return checkpointer
+    async with AsyncConnectionPool(
+        conninfo=settings.postgres_dsn,
+        max_size=5,
+        kwargs=_CONNECTION_KWARGS,
+        open=False,
+    ) as pool:
+        yield AsyncPostgresSaver(pool)

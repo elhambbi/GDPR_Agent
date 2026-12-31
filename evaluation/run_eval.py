@@ -2,6 +2,7 @@
 evaluation/results/run-<timestamp>.json. Needs the stack running: `make eval` (runs inside
 the `api` image, which can reach Ollama and Postgres)."""
 
+import asyncio
 import json
 import uuid
 from datetime import UTC, datetime
@@ -24,6 +25,10 @@ def load_golden_set() -> list[dict]:
 
 
 def run() -> dict:
+    return asyncio.run(_run())
+
+
+async def _run() -> dict:
     setup_logging()
     graph = build_graph()  # no checkpointer: every question is a fresh conversation
     golden_set = load_golden_set()
@@ -33,7 +38,9 @@ def run() -> dict:
     for n, item in enumerate(golden_set, start=1):
         logger.info("##### eval %d/%d [%s] %s", n, len(golden_set), item["category"], item["question"])
         config = trace_config(thread_id=f"eval-{uuid.uuid4()}")
-        result = graph.invoke({"messages": [HumanMessage(content=item["question"])]}, config=config)
+        result = await graph.ainvoke(
+            {"messages": [HumanMessage(content=item["question"])]}, config=config
+        )
         retrieved_citations = [doc.metadata.get("citation", "") for doc in result.get("documents", [])]
 
         per_question.append(
