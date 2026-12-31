@@ -25,13 +25,14 @@ flowchart LR
 | Service (compose) | Role |
 |---|---|
 | `postgres` | pgvector chunks **and** LangGraph conversation checkpoints (one instance). |
-| `ollama` | Serves the LLM; the model stays loaded 10 minutes after the last request (`OLLAMA_KEEP_ALIVE`). |
-| `model-pull` | One-shot: pulls `OLLAMA_MODEL` and `OLLAMA_JUDGE_MODEL` if missing, then exits. |
+| `ollama` | Serves the LLM in container mode; macOS Make targets use native Ollama for Apple GPU acceleration. |
+| `model-pull` | One-shot: pulls `OLLAMA_MODEL` and `OLLAMA_JUDGE_MODEL` from the selected Ollama server if missing. |
 | `ingest` | One-shot: downloads the corpus if missing, indexes it unless already indexed, then exits. |
 | `mcp` | FastMCP server over the corpus files and hybrid search. |
 | `api` | FastAPI app and chat page. Starts only after `postgres`, `mcp`, `ingest` and `model-pull` are ready. |
 
-`api`, `mcp` and `ingest` run the same image (`gdpr-rag-agent`). Embedding and reranker
+`api`, `mcp` and `ingest` run the same image (`gdpr-rag-agent`). On macOS, their Ollama URL is
+`host.docker.internal:11434`; the Docker Ollama service is disabled. Embedding and reranker
 models are cached in the `hf-cache` volume so they download once.
 
 ## Life of a request
@@ -135,10 +136,8 @@ and test than one per loop, at the cost of not recording why a retry happened.
 `app/agent/prompts.py`), so edges branch on typed fields, not on parsed text. This is what
 keeps a 1.7B model reliable enough for the loops.
 
-**Agent and evaluation models.** The agent uses `qwen3:1.7b` for every graph step. RAGAS uses the
-separate `gemma3:1b` judge by default, so evaluation switches Ollama's loaded weights after the
-agent has answered the golden-set questions. On a memory-limited CPU this adds model reload time;
-it avoids using the agent model to judge itself. `reasoning=False` turns off Qwen3's hidden
+**Agent and evaluation models.** The agent and RAGAS both use `qwen3:1.7b` by default.
+`OLLAMA_JUDGE_MODEL` can override the evaluation model. `reasoning=False` turns off Qwen3's hidden
 "thinking" output, which otherwise dominates latency.
 
 **Direct route.** Greetings skip retrieval. With no documents, `grade_hallucination`
@@ -233,7 +232,7 @@ under their tool names with inputs and outputs. Eval runs appear too, with `eval
 | Setting | Default | Notes |
 |---|---|---|
 | `OLLAMA_MODEL` | `qwen3:1.7b` | Pulled automatically if missing. |
-| `OLLAMA_JUDGE_MODEL` | `gemma3:1b` | Separate RAGAS judge; pulled automatically if missing. |
+| `OLLAMA_JUDGE_MODEL` | `qwen3:1.7b` | RAGAS judge; defaults to the agent model and is pulled automatically if missing. |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | 800 / 120 | Character size and overlap for recursive GDPR text chunking. |
 | `RETRIEVAL_TOP_K` / `RERANK_TOP_N` | 8 / 4 | Candidates per search / passages kept. |
 | `MAX_RETRIEVAL_RETRIES` | 2 | The shared rewrite budget. |

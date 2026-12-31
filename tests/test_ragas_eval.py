@@ -1,3 +1,4 @@
+import logging
 import math
 
 import pandas as pd
@@ -19,7 +20,8 @@ class StubGroundednessScorer:
 
 
 @pytest.mark.asyncio
-async def test_response_groundedness_averages_only_successful_scores():
+async def test_response_groundedness_averages_only_successful_scores(caplog):
+    caplog.set_level(logging.INFO, logger="evaluation.ragas_eval")
     records = [
         {"answer": "supported", "contexts": ["context 1"]},
         {"answer": "partial", "contexts": ["context 2"]},
@@ -36,15 +38,19 @@ async def test_response_groundedness_averages_only_successful_scores():
         ("partial", ("context 2",)),
         ("supported", ("context 1",)),
     ]
+    assert "RAGAS response_groundedness 1/3 started" in caplog.text
+    assert "RAGAS response_groundedness 3/3 finished" in caplog.text
 
 
 @pytest.mark.asyncio
-async def test_ragas_uses_configured_judge_for_all_metrics(monkeypatch):
+async def test_ragas_uses_configured_judge_for_all_metrics(monkeypatch, caplog):
+    caplog.set_level(logging.INFO, logger="evaluation.ragas_eval")
     calls = {}
 
     class Settings:
         ollama_base_url = "http://ollama:11434"
-        ollama_judge_model = "gemma3:1b"
+        ollama_judge_model = "qwen3:1.7b"
+        embedding_model = "BAAI/bge-small-en-v1.5"
 
     class FakeClient:
         def __init__(self, **kwargs):
@@ -58,19 +64,24 @@ async def test_ragas_uses_configured_judge_for_all_metrics(monkeypatch):
             pass
 
     class FakeEvaluation:
+        def __init__(self, column):
+            self.column = column
+
         def to_pandas(self):
-            return pd.DataFrame({"faithfulness": [0.8]})
+            return pd.DataFrame({self.column: [0.8]})
 
     def fake_build_llm(model):
         calls["langchain_model"] = model
         return "judge-llm"
 
-    def fake_evaluate(dataset, **kwargs):
+    async def fake_evaluate(dataset, **kwargs):
+        calls.setdefault("metric_calls", []).append(type(kwargs["metrics"][0]).__name__)
         calls["ragas_model"] = kwargs["llm"]
-        return FakeEvaluation()
+        return FakeEvaluation(kwargs["metrics"][0].name)
 
-    def fake_llm_factory(model, client):
+    def fake_llm_factory(model, client, **kwargs):
         calls["groundedness_model"] = model
+        calls["groundedness_kwargs"] = kwargs
         return "groundedness-llm"
 
     async def fake_score_groundedness(records, scorer):
@@ -81,7 +92,7 @@ async def test_ragas_uses_configured_judge_for_all_metrics(monkeypatch):
     monkeypatch.setattr(ragas_eval, "LangchainLLMWrapper", lambda llm: llm)
     monkeypatch.setattr(ragas_eval, "get_embeddings", lambda: object())
     monkeypatch.setattr(ragas_eval, "LangchainEmbeddingsWrapper", lambda embeddings: embeddings)
-    monkeypatch.setattr(ragas_eval, "evaluate", fake_evaluate)
+    monkeypatch.setattr(ragas_eval, "aevaluate", fake_evaluate)
     monkeypatch.setattr(ragas_eval, "AsyncOpenAI", FakeClient)
     monkeypatch.setattr(ragas_eval, "llm_factory", fake_llm_factory)
     monkeypatch.setattr(ragas_eval, "ResponseGroundedness", FakeResponseGroundedness)
@@ -92,7 +103,15 @@ async def test_ragas_uses_configured_judge_for_all_metrics(monkeypatch):
     )
 
     assert calls == {
-        "langchain_model": "gemma3:1b",
+        "metric_calls": [
+            "Faithfulness",
+            "ResponseRelevancy",
+            "LLMContextPrecisionWithoutReference",
+        ],
+        "langchain_model": "qwen3:1.7b",
         "ragas_model": "judge-llm",
-        "groundedness_model": "gemma3:1b",
+        "groundedness_model": "qwen3:1.7b",
+        "groundedness_kwargs": {"temperature": 0.0},
     }
+    for metric in ("faithfulness", "response_relevancy", "context_precision"):
+        assert f"RAGAS metric {metric}: scoring 1 questions" in caplog.text

@@ -1,0 +1,21 @@
+services:
+  ollama:
+    profiles:
+      - container-ollama
+
+  model-pull:
+    depends_on: !reset []
+    environment:
+      OLLAMA_HOST: http://host.docker.internal:11434
+
+  ingest:
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+
+  mcp:
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+
+  api:
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434

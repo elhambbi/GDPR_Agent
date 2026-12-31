@@ -4,6 +4,7 @@ the `api` image, which can reach Ollama and Postgres)."""
 
 import asyncio
 import json
+import time
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -32,11 +33,13 @@ async def _run() -> dict:
     setup_logging()
     graph = build_graph()  # no checkpointer: every question is a fresh conversation
     golden_set = load_golden_set()
+    logger.info("Loaded %d golden-set questions; starting agent evaluation", len(golden_set))
 
     per_question = []
     ragas_records = []
     for n, item in enumerate(golden_set, start=1):
         logger.info("##### eval %d/%d [%s] %s", n, len(golden_set), item["category"], item["question"])
+        question_started = time.perf_counter()
         config = trace_config(thread_id=f"eval-{uuid.uuid4()}")
         result = await graph.ainvoke(
             {"messages": [HumanMessage(content=item["question"])]}, config=config
@@ -69,8 +72,15 @@ async def _run() -> dict:
                 "contexts": [doc.page_content for doc in result.get("documents", [])] or [""],
             }
         )
+        logger.info(
+            "##### eval %d/%d completed in %.1fs (retrieved %d documents)",
+            n,
+            len(golden_set),
+            time.perf_counter() - question_started,
+            len(result.get("documents", [])),
+        )
 
-    logger.info("##### scoring with RAGAS (the slow part)")
+    logger.info("##### starting RAGAS scoring for %d questions", len(ragas_records))
     ragas_scores, ragas_scored = await run_ragas(ragas_records)
 
     recalls = [q["citation_recall"] for q in per_question if q["citation_recall"] is not None]
@@ -88,6 +98,7 @@ async def _run() -> dict:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     out_path = RESULTS_DIR / f"run-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.json"
     out_path.write_text(json.dumps(report, indent=2))
+    logger.info("##### evaluation complete; results written to %s", out_path)
     print(f"Wrote {out_path}")
     print(json.dumps({k: v for k, v in report.items() if k != "per_question"}, indent=2, default=str))
     return report

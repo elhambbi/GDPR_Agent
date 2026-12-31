@@ -3,7 +3,7 @@ from app.config import Settings, get_settings
 
 def test_settings_reads_environment_variables(monkeypatch):
     monkeypatch.setenv("OLLAMA_MODEL", "qwen3:4b")
-    monkeypatch.setenv("OLLAMA_JUDGE_MODEL", "gemma3:4b")
+    monkeypatch.setenv("OLLAMA_JUDGE_MODEL", "qwen3:4b")
     monkeypatch.setenv("NUM_CTX", "8192")
     monkeypatch.setenv("RETRIEVAL_TOP_K", "12")
     monkeypatch.setenv("CHUNK_SIZE", "1000")
@@ -17,7 +17,7 @@ def test_settings_reads_environment_variables(monkeypatch):
         get_settings.cache_clear()
 
     assert settings.ollama_model == "qwen3:4b"
-    assert settings.ollama_judge_model == "gemma3:4b"
+    assert settings.ollama_judge_model == "qwen3:4b"
     assert settings.num_ctx == 8192
     assert settings.retrieval_top_k == 12
     assert settings.chunk_size == 1000
@@ -30,9 +30,10 @@ def test_mcp_timeout_allows_cold_model_startup(monkeypatch):
     assert Settings(_env_file=None).mcp_timeout_seconds == 120.0
 
 
-def test_judge_model_defaults_to_gemma3_1b(monkeypatch):
+def test_judge_model_defaults_to_agent_model(monkeypatch):
     monkeypatch.delenv("OLLAMA_JUDGE_MODEL", raising=False)
-    assert Settings(_env_file=None).ollama_judge_model == "gemma3:1b"
+    settings = Settings(_env_file=None)
+    assert settings.ollama_judge_model == settings.ollama_model == "qwen3:1.7b"
 
 
 def test_llm_builder_can_select_judge_without_changing_agent_model(monkeypatch):
@@ -41,4 +42,4 @@ def test_llm_builder_can_select_judge_without_changing_agent_model(monkeypatch):
     monkeypatch.setattr(llm, "get_settings", lambda: Settings(_env_file=None))
 
     assert llm.build_llm().model == "qwen3:1.7b"
-    assert llm.build_llm(model="gemma3:1b").model == "gemma3:1b"
+    assert llm.build_llm(model="qwen3:4b").model == "qwen3:4b"

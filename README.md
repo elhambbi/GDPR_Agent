@@ -41,7 +41,7 @@ Details, edge cases and design trade-offs: [docs/ARCHITECTURE.md](docs/ARCHITECT
 ## Evaluation metrics
 
 `make eval` runs the 10-question golden set and reports two deterministic metrics plus four
-RAGAS metrics scored by a separate local judge model:
+RAGAS metrics scored by a local judge model:
 
 | Type | Metric | What it measures |
 |---|---|---|
@@ -52,9 +52,9 @@ RAGAS metrics scored by a separate local judge model:
 | **LLM-as-judge (RAGAS)** | Response relevancy | Whether the answer addresses the question. |
 | **LLM-as-judge (RAGAS)** | Context precision | Whether the retrieved passages are useful for answering the question. |
 
-RAGAS uses the separate local Ollama judge `gemma3:1b` by default (configurable with
-`OLLAMA_JUDGE_MODEL`), while the agent continues to use `qwen3:1.7b`. Evaluation needs no external
-API. The metrics are reference-free; the golden set's `reference_answer` is not used. See
+RAGAS uses the same local Ollama model as the agent (`qwen3:1.7b`) by default; set
+`OLLAMA_JUDGE_MODEL` to override it. Evaluation needs no external API. The metrics are
+reference-free; the golden set's `reference_answer` is not used. See
 [docs/EVALUATION.md](docs/EVALUATION.md) for how to run the evaluation and interpret its report.
 
 ## Tech stack
@@ -62,7 +62,7 @@ API. The metrics are reference-free; the golden set's `reference_answer` is not 
 | Area | Used |
 |---|---|
 | Agent | LangGraph (state machine, Postgres checkpointer for memory), LangChain |
-| LLM | Ollama: `qwen3:1.7b` for the agent and `gemma3:1b` for evaluation, via `langchain-ollama` |
+| LLM | Ollama: `qwen3:1.7b` for the agent and RAGAS judge by default, via `langchain-ollama` |
 | Retrieval | pgvector (`langchain-postgres`), `rank-bm25`, `sentence-transformers` (`bge-small-en-v1.5` embeddings, `ms-marco-MiniLM-L-6-v2` reranker) |
 | MCP | FastMCP |
 | Serving | FastAPI, a one-file chat page |
@@ -77,9 +77,10 @@ Requires Docker with Compose, and `make`.
 make up
 ```
 
-The first run downloads the agent and judge models (~2.2 GB total) and the GDPR text (not stored in
-git), then embeds it, which takes a few minutes (`make logs SERVICES="model-pull ingest"` shows
-progress); later runs start in seconds. Then
+On Apple Silicon, `make up` uses native Ollama and GPU acceleration; elsewhere, it uses the Ollama
+container. The first run downloads the configured Ollama model(s) (about 1.4 GB for the default
+shared model) and the GDPR text (not stored in git), then embeds it, which takes a few minutes
+(`make logs SERVICES="model-pull ingest"` shows progress); later runs start in seconds. Then
 open **http://localhost:8000** to chat, or call the API (docs at `/docs`):
 
 ```bash

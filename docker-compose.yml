@@ -56,7 +56,7 @@ services:
     environment:
       OLLAMA_HOST: http://ollama:11434
       MODEL: ${OLLAMA_MODEL:-qwen3:1.7b}
-      JUDGE_MODEL: ${OLLAMA_JUDGE_MODEL:-gemma3:1b}
+      JUDGE_MODEL: ${OLLAMA_JUDGE_MODEL:-qwen3:1.7b}
     entrypoint: ["/bin/sh", "-c"]
     command: ['set -e; ollama list | grep -Fq "$$MODEL" || ollama pull "$$MODEL"; ollama list | grep -Fq "$$JUDGE_MODEL" || ollama pull "$$JUDGE_MODEL"']
 

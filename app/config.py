@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     # LLM (Ollama)
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:1.7b"
-    ollama_judge_model: str = "gemma3:1b"
+    ollama_judge_model: str = "qwen3:1.7b"
     # Context window Ollama allocates. The model supports 32k, but each extra token costs RAM and, on
     # CPU, prompt-processing time (~50 tokens/s), so this is kept just above what a turn needs.
     num_ctx: int = 16384

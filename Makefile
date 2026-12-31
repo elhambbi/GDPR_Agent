@@ -1,5 +1,12 @@
 .DEFAULT_GOAL := help
-COMPOSE := docker compose
+NATIVE_OLLAMA ?= $(if $(filter Darwin-arm64,$(shell uname -s)-$(shell uname -m)),1,0)
+CONTAINER_COMPOSE := docker compose -f docker-compose.yml
+COMPOSE := $(CONTAINER_COMPOSE)
+ifeq ($(NATIVE_OLLAMA),1)
+COMPOSE += -f docker-compose.native-ollama.yml
+NATIVE_OLLAMA_PREP := $(CONTAINER_COMPOSE) stop ollama
+NATIVE_OLLAMA_CLI := $(shell if [ -x /Applications/Ollama.app/Contents/Resources/ollama ]; then printf '%s' /Applications/Ollama.app/Contents/Resources/ollama; elif [ -x "$(HOME)/Applications/Ollama.app/Contents/Resources/ollama" ]; then printf '%s' "$(HOME)/Applications/Ollama.app/Contents/Resources/ollama"; else command -v ollama; fi)
+endif
 SERVICES ?= api mcp
 DAYS ?= 30
 PSQL = $(COMPOSE) exec -T postgres psql -U gdpr_rag -d gdpr_rag
@@ -9,22 +16,24 @@ PSQL = $(COMPOSE) exec -T postgres psql -U gdpr_rag -d gdpr_rag
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 
-up: ## Build and start everything (first run also pulls the model and indexes the corpus)
+up: ## Build and start everything (macOS uses native Ollama; first run pulls models and indexes)
 	@test -f .env || cp .env.example .env
+	$(NATIVE_OLLAMA_PREP)
 	$(COMPOSE) up --build -d
 
 dev: ## Like up, but ./app is mounted and the API reloads on save (no rebuild)
 	@test -f .env || cp .env.example .env
-	$(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+	$(NATIVE_OLLAMA_PREP)
+	$(COMPOSE) -f docker-compose.dev.yml up --build -d
 
 stop: ## Stop everything, keep all data
-	$(COMPOSE) stop
+	$(CONTAINER_COMPOSE) stop
 
 down: ## Remove containers, keep data (volumes)
-	$(COMPOSE) down
+	$(CONTAINER_COMPOSE) down
 
-reset: ## Remove containers AND all data (database, models, caches)
-	$(COMPOSE) down -v
+reset: ## Remove containers and Docker data; native Ollama models remain on the host
+	$(CONTAINER_COMPOSE) down -v
 
 ps: ## Show service status
 	$(COMPOSE) ps -a
@@ -56,15 +65,28 @@ ingest: ## Force re-indexing of the corpus
 	$(COMPOSE) run --rm ingest python -m app.ingestion.pipeline --force
 
 models: ## Show Ollama models on disk and loaded in RAM
+ifeq ($(NATIVE_OLLAMA),1)
+	$(NATIVE_OLLAMA_CLI) list
+	$(NATIVE_OLLAMA_CLI) ps
+else
 	$(COMPOSE) exec ollama ollama list
 	$(COMPOSE) exec ollama ollama ps
+endif
 
-unload: ## Unload the model from RAM now (frees several GB; it reloads on the next question)
-	@$(COMPOSE) exec ollama sh -c 'm=$$(ollama ps | awk "NR==2{print \$$1}"); [ -z "$$m" ] || ollama stop "$$m"; true'
+unload: ## Unload all Ollama models from RAM now
+ifeq ($(NATIVE_OLLAMA),1)
+	@for m in $$($(NATIVE_OLLAMA_CLI) ps | awk 'NR>1 { print $$1 }'); do $(NATIVE_OLLAMA_CLI) stop "$$m"; done
+else
+	@$(COMPOSE) exec ollama sh -c 'for m in $$(ollama ps | awk "NR>1 { print \$$1 }"); do ollama stop "$$m"; done'
+endif
 
 model-rm: ## Delete an Ollama model: make model-rm MODEL=qwen3:4b
 	@test -n "$(MODEL)" || { echo "usage: make model-rm MODEL=<name>"; exit 1; }
+ifeq ($(NATIVE_OLLAMA),1)
+	$(NATIVE_OLLAMA_CLI) rm $(MODEL)
+else
 	$(COMPOSE) exec ollama ollama rm $(MODEL)
+endif
 
 test: ## Unit tests (no services needed)
 	uv run pytest -q
