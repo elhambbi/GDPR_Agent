@@ -38,12 +38,31 @@ flowchart TD
 
 Details, edge cases and design trade-offs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Evaluation metrics
+
+`make eval` runs the 10-question golden set and reports two deterministic metrics plus four
+RAGAS metrics scored by a separate local judge model:
+
+| Type | Metric | What it measures |
+|---|---|---|
+| **Deterministic** | Citation recall | Fraction of expected citations that appear in the answer. |
+| **Deterministic** | Retrieval hit rate | Fraction of questions where retrieval found at least one expected citation; isolates retrieval quality from answer generation. |
+| **LLM-as-judge (RAGAS)** | Faithfulness | Whether the answer's claims are supported by the retrieved context. |
+| **LLM-as-judge (RAGAS)** | Response groundedness | How well the response is supported by retrieved contexts, judged from two independent ratings. |
+| **LLM-as-judge (RAGAS)** | Response relevancy | Whether the answer addresses the question. |
+| **LLM-as-judge (RAGAS)** | Context precision | Whether the retrieved passages are useful for answering the question. |
+
+RAGAS uses the separate local Ollama judge `gemma3:1b` by default (configurable with
+`OLLAMA_JUDGE_MODEL`), while the agent continues to use `qwen3:1.7b`. Evaluation needs no external
+API. The metrics are reference-free; the golden set's `reference_answer` is not used. See
+[docs/EVALUATION.md](docs/EVALUATION.md) for how to run the evaluation and interpret its report.
+
 ## Tech stack
 
 | Area | Used |
 |---|---|
 | Agent | LangGraph (state machine, Postgres checkpointer for memory), LangChain |
-| LLM | Ollama, `qwen3:1.7b`, via `langchain-ollama` |
+| LLM | Ollama: `qwen3:1.7b` for the agent and `gemma3:1b` for evaluation, via `langchain-ollama` |
 | Retrieval | pgvector (`langchain-postgres`), `rank-bm25`, `sentence-transformers` (`bge-small-en-v1.5` embeddings, `ms-marco-MiniLM-L-6-v2` reranker) |
 | MCP | FastMCP |
 | Serving | FastAPI, a one-file chat page |
@@ -58,8 +77,9 @@ Requires Docker with Compose, and `make`.
 make up
 ```
 
-The first run downloads the model (~1.4 GB) and the GDPR text (not stored in git), then embeds
-it, which takes a few minutes (`make logs SERVICES="model-pull ingest"` shows progress); later runs start in seconds. Then
+The first run downloads the agent and judge models (~2.2 GB total) and the GDPR text (not stored in
+git), then embeds it, which takes a few minutes (`make logs SERVICES="model-pull ingest"` shows
+progress); later runs start in seconds. Then
 open **http://localhost:8000** to chat, or call the API (docs at `/docs`):
 
 ```bash
@@ -103,10 +123,14 @@ tests/
 ## Resources
 
 - [GDPR corpus](https://github.com/xerj-org/corpus-eurlex-core)
-- [Qwen3 1.7B](https://ollama.com/library/qwen3)
+- [Qwen3](https://ollama.com/library/qwen3)
+- [Gemma 3](https://ollama.com/library/gemma3)
 - [BGE-small-en-v1.5 embeddings](https://huggingface.co/BAAI/bge-small-en-v1.5)
 - [MS MARCO MiniLM reranker](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2)
 - [BM25 (`rank-bm25`)](https://github.com/dorianbrown/rank_bm25)
+- [RAGAS documentation](https://docs.ragas.io/en/stable/)
+- [RAGAS Response Groundedness](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/nvidia_metrics/#response-groundedness)
+- [RAGAS GitHub repository](https://github.com/explodinggradients/ragas)
 - [LangChain RecursiveCharacterTextSplitter](https://docs.langchain.com/oss/python/integrations/splitters/recursive_text_splitter)
 - [LangGraph Postgres checkpoint schema and migrations](https://github.com/langchain-ai/langgraph/blob/main/libs/checkpoint-postgres/langgraph/checkpoint/postgres/base.py)
 - [pgvector](https://github.com/pgvector/pgvector)

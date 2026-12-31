@@ -52,8 +52,14 @@ async def _run() -> dict:
                 "citations": result["citations"],
                 "retrieval_attempts": result["retrieval_attempts"],
                 "grounded": result["grounded"],
-                "citation_recall": citation_recall(item["expected_citations"], result["citations"]),
-                "retrieval_hit": retrieval_hit(item["expected_citations"], retrieved_citations),
+                "citation_recall": citation_recall(
+                    expected_citations=item["expected_citations"],
+                    answer_citations=result["citations"],
+                ),
+                "retrieval_hit": retrieval_hit(
+                    expected_citations=item["expected_citations"],
+                    retrieved_citations=retrieved_citations,
+                ),
             }
         )
         ragas_records.append(
@@ -65,7 +71,7 @@ async def _run() -> dict:
         )
 
     logger.info("##### scoring with RAGAS (the slow part)")
-    ragas_scores, ragas_scored = run_ragas(ragas_records)
+    ragas_scores, ragas_scored = await run_ragas(ragas_records)
 
     recalls = [q["citation_recall"] for q in per_question if q["citation_recall"] is not None]
     hits = [q["retrieval_hit"] for q in per_question if q["retrieval_hit"] is not None]

@@ -26,7 +26,7 @@ flowchart LR
 |---|---|
 | `postgres` | pgvector chunks **and** LangGraph conversation checkpoints (one instance). |
 | `ollama` | Serves the LLM; the model stays loaded 10 minutes after the last request (`OLLAMA_KEEP_ALIVE`). |
-| `model-pull` | One-shot: pulls `OLLAMA_MODEL` if missing, then exits. |
+| `model-pull` | One-shot: pulls `OLLAMA_MODEL` and `OLLAMA_JUDGE_MODEL` if missing, then exits. |
 | `ingest` | One-shot: downloads the corpus if missing, indexes it unless already indexed, then exits. |
 | `mcp` | FastMCP server over the corpus files and hybrid search. |
 | `api` | FastAPI app and chat page. Starts only after `postgres`, `mcp`, `ingest` and `model-pull` are ready. |
@@ -135,10 +135,11 @@ and test than one per loop, at the cost of not recording why a retry happened.
 `app/agent/prompts.py`), so edges branch on typed fields, not on parsed text. This is what
 keeps a 1.7B model reliable enough for the loops.
 
-**One model.** A single model (`qwen3:1.7b`) serves every step. A second, smaller grader
-model was dropped: on a memory-limited CPU machine, switching models forces Ollama to unload
-and reload weights between steps, which costs more than it saves. `reasoning=False` turns off
-Qwen3's hidden "thinking" output, which otherwise dominates latency.
+**Agent and evaluation models.** The agent uses `qwen3:1.7b` for every graph step. RAGAS uses the
+separate `gemma3:1b` judge by default, so evaluation switches Ollama's loaded weights after the
+agent has answered the golden-set questions. On a memory-limited CPU this adds model reload time;
+it avoids using the agent model to judge itself. `reasoning=False` turns off Qwen3's hidden
+"thinking" output, which otherwise dominates latency.
 
 **Direct route.** Greetings skip retrieval. With no documents, `grade_hallucination`
 returns `grounded=True` without calling the model (there is nothing to check against).
@@ -232,6 +233,7 @@ under their tool names with inputs and outputs. Eval runs appear too, with `eval
 | Setting | Default | Notes |
 |---|---|---|
 | `OLLAMA_MODEL` | `qwen3:1.7b` | Pulled automatically if missing. |
+| `OLLAMA_JUDGE_MODEL` | `gemma3:1b` | Separate RAGAS judge; pulled automatically if missing. |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | 800 / 120 | Character size and overlap for recursive GDPR text chunking. |
 | `RETRIEVAL_TOP_K` / `RERANK_TOP_N` | 8 / 4 | Candidates per search / passages kept. |
 | `MAX_RETRIEVAL_RETRIES` | 2 | The shared rewrite budget. |

@@ -27,8 +27,9 @@ How to run, operate and configure the project. Overview: [README](../README.md).
 | `make clear-chats` | Delete all conversations (the indexed corpus is kept). |
 | `make psql` | Open a SQL shell. Any SQL client works too: `localhost:5432`, database and user `gdpr_rag`, password `POSTGRES_PASSWORD` (default `change-me`). |
 
-To change the model, set `OLLAMA_MODEL` in `.env` and run `make up`; the missing model is
-pulled automatically.
+To change the agent model, set `OLLAMA_MODEL` in `.env`; to change the RAGAS judge, set
+`OLLAMA_JUDGE_MODEL`. Run `make up` to pull either model if missing. The default judge
+(`gemma3:1b`) is used for evaluation only.
 
 ### Saved conversations
 

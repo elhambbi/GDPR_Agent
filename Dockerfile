@@ -1,4 +1,4 @@
-FROM python:3.11-sli
+FROM python:3.14-slim
 
 # uv: fast, reproducible installs from pyproject.toml + uv.lock.
 COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /usr/local/bin/uv

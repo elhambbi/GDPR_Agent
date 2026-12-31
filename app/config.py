@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     # LLM (Ollama)
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:1.7b"
+    ollama_judge_model: str = "gemma3:1b"
     # Context window Ollama allocates. The model supports 32k, but each extra token costs RAM and, on
     # CPU, prompt-processing time (~50 tokens/s), so this is kept just above what a turn needs.
     num_ctx: int = 16384
@@ -57,7 +58,7 @@ class Settings(BaseSettings):
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
 
-    # MCP server: the agent fetches explicit "Article N" / "Recital N" through it.
+    # MCP server
     mcp_server_url: str = "http://localhost:8001/mcp"
     # Default MCP result limit; final results are capped by rerank_top_n.
     mcp_search_default_limit: int = Field(default=4, ge=1, le=MCP_SEARCH_MAX_LIMIT)

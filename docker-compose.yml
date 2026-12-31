@@ -1,4 +1,4 @@
-# `make up` starts everything. On first run `model-pull` downloads the Ollama model and
+# `make up` starts everything. On first run `model-pull` downloads the Ollama models and
 # `ingest` downloads (if missing) and indexes the corpus; both exit when done, and do
 # nothing if already done.
 # The API starts after they finish and also serves the chat page.
@@ -56,8 +56,9 @@ services:
     environment:
       OLLAMA_HOST: http://ollama:11434
       MODEL: ${OLLAMA_MODEL:-qwen3:1.7b}
+      JUDGE_MODEL: ${OLLAMA_JUDGE_MODEL:-gemma3:1b}
     entrypoint: ["/bin/sh", "-c"]
-    command: ['ollama list | grep -q "$$MODEL" || ollama pull "$$MODEL"']
+    command: ['set -e; ollama list | grep -Fq "$$MODEL" || ollama pull "$$MODEL"; ollama list | grep -Fq "$$JUDGE_MODEL" || ollama pull "$$JUDGE_MODEL"']
 
   ingest:
     <<: *app

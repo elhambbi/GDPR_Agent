@@ -22,3 +22,6 @@ evaluation/results/
 .vscode/
 .idea/
 *.swp
+
+# Local
+_tmp
