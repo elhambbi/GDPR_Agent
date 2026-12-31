@@ -38,25 +38,6 @@ flowchart TD
 
 Details, edge cases and design trade-offs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Evaluation metrics
-
-`make eval` runs the 10-question golden set and reports two deterministic metrics plus four
-RAGAS metrics scored by a local judge model:
-
-| Type | Metric | What it measures |
-|---|---|---|
-| **Deterministic** | Citation recall | Fraction of expected citations that appear in the answer. |
-| **Deterministic** | Retrieval hit rate | Fraction of questions where retrieval found at least one expected citation; isolates retrieval quality from answer generation. |
-| **LLM-as-judge (RAGAS)** | Faithfulness | Whether the answer's claims are supported by the retrieved context. |
-| **LLM-as-judge (RAGAS)** | Response groundedness | How well the response is supported by retrieved contexts, judged from two independent ratings. |
-| **LLM-as-judge (RAGAS)** | Response relevancy | Whether the answer addresses the question. |
-| **LLM-as-judge (RAGAS)** | Context precision | Whether the retrieved passages are useful for answering the question. |
-
-RAGAS uses the same local Ollama model as the agent (`qwen3:1.7b`) by default; set
-`OLLAMA_JUDGE_MODEL` to override it. Evaluation needs no external API. The metrics are
-reference-free; the golden set's `reference_answer` is not used. See
-[docs/EVALUATION.md](docs/EVALUATION.md) for how to run the evaluation and interpret its report.
-
 ## Tech stack
 
 | Area | Used |
@@ -90,6 +71,25 @@ curl -X POST http://localhost:8000/chat \
 ```
 
 `make help` lists all commands (stop, logs, health, tests, eval, ...).
+
+## Evaluation metrics
+
+`make eval` runs the 10-question golden set and reports two deterministic metrics plus four
+RAGAS metrics scored by a local judge model:
+
+| Type | Metric | What it measures |
+|---|---|---|
+| **Deterministic** | Citation recall | Fraction of expected citations that appear in the answer. |
+| **Deterministic** | Retrieval hit rate | Fraction of questions where retrieval found at least one expected citation; isolates retrieval quality from answer generation. |
+| **LLM-as-judge (RAGAS)** | Faithfulness | Whether the answer's claims are supported by the retrieved context. |
+| **LLM-as-judge (RAGAS)** | Response groundedness | How well the response is supported by retrieved contexts, judged from two independent ratings. |
+| **LLM-as-judge (RAGAS)** | Response relevancy | Whether the answer addresses the question. |
+| **LLM-as-judge (RAGAS)** | Context precision | Whether the retrieved passages are useful for answering the question. |
+
+RAGAS uses the same local Ollama model as the agent (`qwen3:1.7b`) by default; set
+`OLLAMA_JUDGE_MODEL` to override it. Evaluation needs no external API. The metrics are
+reference-free; the golden set's `reference_answer` is not used. See
+[docs/EVALUATION.md](docs/EVALUATION.md) for how to run the evaluation and interpret its report.
 
 ## Documentation
 
