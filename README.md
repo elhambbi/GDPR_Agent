@@ -1,10 +1,14 @@
 # GDPR RAG-based AI Agent
 
 A self-correcting, **agentic RAG** assistant over the full text of the GDPR (99 articles,
-173 recitals), built with **LangGraph**, a **FastMCP** tool server and **hybrid retrieval**.
+173 recitals), built with **LangGraph**, a **FastMCP** tool server, **hybrid retrieval**, a **RAGAS evaluation pipeline**, and **Langfuse tracing** (see [Resources](#resources)).
+
 It runs entirely locally (Ollama, pgvector); no cloud account or API key is needed.
 
-> Answers come from the regulation's text and are **not legal advice**.
+
+> This is a prototype for demonstrating a RAG-based agent architecture; production cases require a different, optimized setup such as more powerful LLMs, `vLLM`, GPU support, Cloud infrastructure, etc.
+
+> Answers are grounded in the GDPR text and are **not legal advice**.
 
 ## RAG pipeline
 
@@ -125,7 +129,6 @@ tests/
 
 - [GDPR corpus](https://github.com/xerj-org/corpus-eurlex-core)
 - [Qwen3](https://ollama.com/library/qwen3)
-- [Gemma 3](https://ollama.com/library/gemma3)
 - [BGE-small-en-v1.5 embeddings](https://huggingface.co/BAAI/bge-small-en-v1.5)
 - [MS MARCO MiniLM reranker](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2)
 - [BM25 (`rank-bm25`)](https://github.com/dorianbrown/rank_bm25)
